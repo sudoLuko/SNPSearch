@@ -24,7 +24,7 @@ def load_robots(url, user_agent):
 
     crawl_delay = parser.crawl_delay(user_agent)
     if crawl_delay == None:
-        return parser, 5
+        return parser, 1
 
     return parser, crawl_delay
 

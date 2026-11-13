@@ -1,8 +1,12 @@
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
-def connect():
-    conn = sqlite3.connect("data/database.db")
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "database.db"
+
+def connect(db_path=DB_PATH):
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")            
     conn.row_factory = sqlite3.Row                  # allow access by column name -> page["fetched_at"]
     return conn
@@ -83,6 +87,26 @@ def remove_from_queue(conn, url):
         (url, )
     )
     return cursor.rowcount == 1
+
+def requeue(conn, url):
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT attempts FROM queue WHERE url = ?",
+        (url,)
+    )
+    row = cursor.fetchone()
+    if row is None: return False
+
+    attempts = row["attempts"]
+
+    remove_from_queue(conn, url)
+    cursor.execute(
+        "INSERT INTO queue (url, attempts) VALUES (?, ?) ON CONFLICT(url) DO NOTHING",
+        (url, attempts)
+    )
+
+    return cursor.rowcount == 1
+
 
 def get_current_item(conn, url):
     cursor = conn.cursor()
