@@ -1,6 +1,7 @@
 import requests
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
+import re
 
 def load_robots(url, user_agent):
     parser = RobotFileParser()
@@ -23,6 +24,7 @@ def load_robots(url, user_agent):
         raise
 
     crawl_delay = parser.crawl_delay(user_agent)
+    # wait one second between requests if robots.txt gives us no delay
     if crawl_delay == None:
         return parser, 1
 
@@ -31,3 +33,18 @@ def load_robots(url, user_agent):
 def get_base_url(url):
     return f"{urlsplit(url).scheme}://{urlsplit(url).hostname}"
 
+
+def is_on_topic(categories, topic_words, skip_words):
+    # first check if any of the passed catgories match items in the skip list
+    for category in categories:
+        for word in skip_words:
+            if re.search(word, category, re.IGNORECASE):
+                return False
+
+    # then check if the category is on topic by looking for topic words
+    for category in categories:
+        for word in topic_words:
+            if re.search(word, category, re.IGNORECASE):
+                return True
+            
+    return False

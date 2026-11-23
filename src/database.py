@@ -1,4 +1,5 @@
 import sqlite3
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,29 +9,31 @@ def connect(db_path=DB_PATH):
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")            
-    conn.row_factory = sqlite3.Row                  # allow access by column name -> page["fetched_at"]
+    conn.row_factory = sqlite3.Row                  # access row values by column name
     return conn
 
 def initialize(conn): 
     cursor = conn.cursor()
 
     # raw crawl data: stores pages that we have crawled
+    # store compressed html to keep the database small
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS crawl (
         id INTEGER PRIMARY KEY,
         url TEXT NOT NULL UNIQUE,
         title TEXT,
-        html TEXT,
-        text TEXT,
+        html BLOB,
         fetched_at TEXT
         )
     """)
 
     # crawl queue: stores the queue for crawling
+    # crawl lower depths first, starting with seeds at depth 0
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS queue (
         id INTEGER PRIMARY KEY,
         url TEXT NOT NULL UNIQUE,
+        depth INTEGER NOT NULL DEFAULT 0,
         attempts INTEGER NOT NULL DEFAULT 0
         )
     """)
@@ -44,7 +47,8 @@ def initialize(conn):
         )
     """)
 
-    # failed table: stores the urls that were unable to be crawled during program operation
+    # failed urls table stores urls the crawler did not keep
+    # reason stores an http status code or a short explanation
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS failed_urls (
         id INTEGER PRIMARY KEY,
@@ -55,13 +59,33 @@ def initialize(conn):
         )
     """)
 
+    # index the queue so sqlite can fetch urls in depth and id order
+    cursor.execute("CREATE INDEX IF NOT EXISTS queue_order ON queue(depth, id)")
+
+# HPA crawl
+# create the crawl and the hpa_genes tables
+# both crawls get there own database files with the same base tables
+def initalize_hpa(conn):
+    initialize(conn)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hpa_genes (
+            ensembl_id TEXT NOT NULL PRIMARY KEY,
+            summary_text TEXT 
+        )
+    """)
+
+# add the ensembl id if it is new
+def add_hpa_gene(conn, gene_id):
+    cursor = conn.execute("INSERT INTO hpa_genes (ensembl_id) VALUES (?) ON CONFLICT(ensembl_id) DO NOTHING", (gene_id,))
+    return cursor.rowcount == 1
+
 # functions for queue 
 def fetch_next_url(conn):
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT id, url, attempts
+        SELECT id, url, depth, attempts
         FROM queue
-        ORDER BY id
+        ORDER BY depth, id
         LIMIT 1
     """)
 
@@ -71,11 +95,26 @@ def fetch_next_url(conn):
     else:
         return None
 
-def add_to_queue(conn, url):
+def add_to_queue(conn, url, depth=0):
     cursor = conn.cursor()
+
+    # skip urls already in failed_urls
     cursor.execute(
-        "INSERT INTO queue (url) VALUES (?) ON CONFLICT(url) DO NOTHING",
+        "SELECT id FROM failed_urls WHERE url = ?",
         (url,)
+    )
+    if cursor.fetchone() is not None: return False
+
+    # skip urls that have already been fetched
+    cursor.execute(
+        "SELECT id FROM crawl WHERE url = ? AND fetched_at NOT NULL",
+        (url,)
+    )
+    if cursor.fetchone() is not None: return False
+
+    cursor.execute(
+        "INSERT INTO queue (url, depth) VALUES (?, ?) ON CONFLICT(url) DO NOTHING",
+        (url, depth)
     )
     return cursor.rowcount == 1
 
@@ -88,21 +127,23 @@ def remove_from_queue(conn, url):
     )
     return cursor.rowcount == 1
 
+# move the url to the back of its depth level and keep its attempt count
 def requeue(conn, url):
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT attempts FROM queue WHERE url = ?",
+        "SELECT depth, attempts FROM queue WHERE url = ?",
         (url,)
     )
     row = cursor.fetchone()
     if row is None: return False
 
+    depth = row["depth"]
     attempts = row["attempts"]
 
     remove_from_queue(conn, url)
     cursor.execute(
-        "INSERT INTO queue (url, attempts) VALUES (?, ?) ON CONFLICT(url) DO NOTHING",
-        (url, attempts)
+        "INSERT INTO queue (url, depth, attempts) VALUES (?, ?, ?) ON CONFLICT(url) DO NOTHING",
+        (url, depth, attempts)
     )
 
     return cursor.rowcount == 1
@@ -111,7 +152,7 @@ def requeue(conn, url):
 def get_current_item(conn, url):
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT url, attempts FROM queue WHERE url = ?",
+        "SELECT url, depth, attempts FROM queue WHERE url = ?",
         (url, )
     )
     item = cursor.fetchone()
@@ -142,20 +183,24 @@ def get_page(conn, url):
     else:
         return None
 
-def save_page(conn, url, title, html, text):
+def save_page(conn, url, title, html):
     fetched_at = datetime.now(timezone.utc).isoformat()
+    compressed_html = zlib.compress(html.encode("utf-8"))         # compress the html before saving it
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO crawl (url, title, html, text, fetched_at)
-        VALUES (?, ?, ?, ?, ?) 
+        INSERT INTO crawl (url, title, html, fetched_at)
+        VALUES (?, ?, ?, ?)
         ON CONFLICT(url) DO UPDATE SET
             title = excluded.title,
             html = excluded.html,
-            text = excluded.text,
             fetched_at = excluded.fetched_at
-        """,(url, title, html, text, fetched_at)
+        """,(url, title, compressed_html, fetched_at)
     )
     return cursor.rowcount == 1
+
+def get_html(page):
+    if page is None or page["html"] is None: return None
+    return zlib.decompress(page["html"]).decode("utf-8")         # decompress the html and decode it to a string
 
 def get_id(conn, url):
     cursor = conn.cursor()
@@ -167,6 +212,7 @@ def get_id(conn, url):
     if row is not None:
         return row[0]
     else:
+        # create a placeholder so links can point to this url before it is fetched
         cursor.execute(
             "INSERT INTO crawl (url) VALUES (?)",
             (url,)
