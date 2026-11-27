@@ -2,8 +2,11 @@ import sqlite3
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+import json
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "database.db"
+PROCESSED_DB_PATH = DB_PATH.with_name("processed.db")
+
 
 def connect(db_path=DB_PATH):
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -261,6 +264,111 @@ def add_to_failed(conn, url, attempts, reason):
         """, (url, attempts, reason, failed_at)
     )
     return cursor.rowcount == 1
+
+
+
+
+# -----------Stuff for the the processed document db-----
+
+def initialize_processed(conn):
+    """Initialize the processed document database."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS documents (
+            id TEXT PRIMARY KEY,
+            source TEXT NOT NULL,
+            page_id INTEGER NOT NULL,
+            url TEXT NOT NULL,
+            title TEXT,
+            summary TEXT,
+            text TEXT,
+            page_types TEXT,
+            section TEXT,
+            gene_symbol TEXT,
+            ensembl_id TEXT,
+            aliases TEXT,
+            rsids TEXT,
+            metadata TEXT
+        )
+    """)
+
+
+def save_processed_document(conn, doc: dict):
+    """Save/update a processed document in the db"""
+    
+    doc = doc.copy()
+
+    # sqlite doesn't have native array or json types
+    for key in ["page_types", "aliases", "rsids", "metadata"]:
+        doc[key] = json.dumps(doc[key])
+
+    conn.execute("""
+        INSERT OR REPLACE INTO documents (
+            id,
+            source,
+            page_id,
+            url,
+            title,
+            summary,
+            text,
+            page_types,
+            section,
+            gene_symbol,
+            ensembl_id,
+            aliases,
+            rsids,
+            metadata
+        )
+        VALUES (
+            :id,
+            :source,
+            :page_id,
+            :url,
+            :title,
+            :summary,
+            :text,
+            :page_types,
+            :section,
+            :gene_symbol,
+            :ensembl_id,
+            :aliases,
+            :rsids,
+            :metadata
+        )
+    """, doc)
+
+
+
+def get_documents(conn, limit: int = -1):
+    """Retrieve processed documents from the database.
+    Args:
+        limit: Maximum documents to retrieve (apparently -1 means no limit)
+    """
+    rows = conn.execute(
+        "SELECT * FROM documents LIMIT ?", (limit,)
+    )
+
+    for row in rows:
+        doc = dict(row)
+
+        doc["page_types"] = json.loads(doc["page_types"])
+        doc["aliases"] = json.loads(doc["aliases"])
+        doc["rsids"] = json.loads(doc["rsids"])
+        doc["metadata"] = json.loads(doc["metadata"])
+
+        yield doc
+
+
+def get_pages(conn, limit: int = -1):
+    """Retrieve fetched pages"""
+    rows = conn.execute("""
+        SELECT * FROM crawl
+        WHERE html IS NOT NULL
+        AND fetched_at IS NOT NULL
+        ORDER BY id
+        LIMIT ?
+    """, (limit,))
+
+    yield from rows
 
 
 # todo:
