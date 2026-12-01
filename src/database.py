@@ -290,6 +290,11 @@ def initialize_processed(conn):
             metadata TEXT
         )
     """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_ensembl
+        ON documents(ensembl_id)
+    """)
+    conn.commit()
 
 
 def save_processed_document(conn, doc: dict):
@@ -338,14 +343,20 @@ def save_processed_document(conn, doc: dict):
 
 
 
-def get_documents(conn, limit: int = -1):
+def get_documents(conn, limit: int = -1, ensembl_id: str | None = None):
     """Retrieve processed documents from the database.
     Args:
         limit: Maximum documents to retrieve (apparently -1 means no limit)
+        ensembl_id: If provided, only retrieve documents with this Ensembl ID
     """
-    rows = conn.execute(
-        "SELECT * FROM documents LIMIT ?", (limit,)
-    )
+    if ensembl_id:
+        rows = conn.execute(
+            "SELECT * FROM documents WHERE ensembl_id = ? LIMIT ?", (ensembl_id, limit)
+        )
+    else:
+        rows = conn.execute(
+            "SELECT * FROM documents LIMIT ?", (limit,)
+        )
 
     for row in rows:
         doc = dict(row)
@@ -376,3 +387,8 @@ def get_pages(conn, limit: int = -1):
 #       schemas to make include:
 #           SNP     for the knowledge panel
 #           Gene    for the knowledge panel
+
+# Update: the documents schema allows both SNP 
+# and gene structured data to be stored within the 
+# same table. The metadata field stores source and type
+# specific stuff.

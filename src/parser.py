@@ -1,10 +1,7 @@
-from importlib.resources import path
-from pydoc import doc
-from sys import path
-
 from bs4 import BeautifulSoup as BS, Tag
 from sqlite3 import Row
 from urllib.parse import urlparse
+import re
 
 
 def create_document(source, page_id, url, title) -> dict:
@@ -32,6 +29,91 @@ def clean_text(element: Tag) -> str:
     return " ".join(element.stripped_strings)
 
 
+def extract_wiki_gene(article: Tag, doc: dict):
+    """Extract gene information from a Wikipedia infobox."""
+    infobox = article.select_one('.infobox[data-mw*="Infobox_gene"]')
+
+    if not infobox:
+        return
+    
+    doc["page_types"].append("gene")
+
+    
+    heading = infobox.find("th")    # The first heading contians the main gene symbol
+    if heading:
+        doc["gene_symbol"] = clean_text(heading)
+
+    # Extract aliases and human Ensembl ID
+    for row in infobox.find_all("tr"):
+        header = row.find("th", recursive=False)
+        if not header:
+            continue
+
+        text = clean_text(header)
+        if text == "Aliases":
+            value = header.find_next_sibling("td")
+            if value:
+                # I really tried to clean this up :(
+                gene_symbol = doc["gene_symbol"].casefold()
+                for alias in clean_text(value).split(","):
+                    alias = alias.strip().lower()
+                    if alias and alias != gene_symbol and not alias.startswith("entrez:"):
+                        doc["aliases"].append(alias)
+
+            doc["aliases"] = list(dict.fromkeys(doc["aliases"]))
+            
+        elif text == "Ensembl":
+            # Extract the Ensembl ID (format: ENSG followed by 11 digits incase we need to redo the gosh darn regex :(
+            match = re.search(r"\bENSG\d{11}\b", clean_text(row))
+            if match:
+                doc["ensembl_id"] = match.group()
+
+
+def extract_wiki_snp(article: Tag, doc: dict):
+    """Extract SNP identifiers from the wiki infoboxes"""
+
+    for infobox in article.select(".infobox"):
+        heading = infobox.find("th")
+
+        if not heading:
+            continue
+
+        match = re.fullmatch(r"SNP:\s*(rs\d+)",clean_text(heading),re.IGNORECASE)
+
+        if not match:
+            continue
+
+
+        # Some articles have more than one SNP infobox, (variants)
+        if "variant" not in doc["page_types"]:
+            doc["page_types"].append("variant")
+
+        rsid = match.group(1).lower()
+
+        if rsid not in doc["rsids"]:
+            doc["rsids"].append(rsid)
+
+        fields = {}
+
+        for row in infobox.find_all("tr"):
+            header = row.find("th", recursive=False)
+            value = row.find("td", recursive=False)
+
+            if not header or not value:
+                continue
+
+            fields[clean_text(header)] = clean_text(value)
+
+        doc["metadata"].setdefault("variants", {})[rsid] = fields
+
+def extract_wiki_condition(article: Tag, doc: dict):
+    if article.select_one('[data-mw*="Infobox_medical_condition"]'):
+        doc["page_types"].append("condition")
+
+
+
+
+
 def parse_wikipedia(row: Row, html: str) -> dict | None:
     """Wikipedia page parsing helper."""
     soup = BS(html, "html.parser")
@@ -41,6 +123,20 @@ def parse_wikipedia(row: Row, html: str) -> dict | None:
 
     if not article:
         return None
+
+    doc = create_document(
+        "wikipedia",
+        row["id"],
+        row["url"],
+        row["title"]
+    )
+
+    extract_wiki_gene(article, doc)
+    extract_wiki_snp(article, doc)
+    extract_wiki_condition(article, doc)
+
+    if not doc["page_types"]:
+        doc["page_types"].append("other")
 
     # Remove the junk. This is noneexhaustive, please add more as discovered
     junk = [
@@ -64,13 +160,6 @@ def parse_wikipedia(row: Row, html: str) -> dict | None:
     for tag in article.select(", ".join(junk)):
         tag.decompose()
 
-    doc = create_document(
-        "wikipedia",
-        row["id"],
-        row["url"],
-        row["title"]
-    )
-
     # Extract first full paragraph as the summary (experimentally discovered sometimes theres a bunch of empty paragraphs at the start)
     for paragraph in article.find_all("p"):
         text = clean_text(paragraph)
@@ -79,10 +168,36 @@ def parse_wikipedia(row: Row, html: str) -> dict | None:
             break
 
     doc["text"] = clean_text(article)
-
     return doc if doc["text"] else None
 
-    
+
+
+# THis is soooooo much easier than parsing the wikipedia lol
+def extract_hpa_gene(doc: dict):
+    path = urlparse(doc["url"]).path.strip("/")
+    match = re.match(r"^(ENSG\d{11})-([^/]+)(?:/|$)", path)
+
+    if match:
+        doc["ensembl_id"] = match.group(1)
+        doc["gene_symbol"] = match.group(2)
+        doc["page_types"].append("gene")
+
+
+# I'd say trickier to debug than Wikipedia tables
+def extract_hpa_metadata(article: Tag, doc: dict):
+    for header in article.find_all("th"):
+        value = header.find_next_sibling("td")
+
+        if not value:
+            continue
+
+        label = clean_text(header)
+        text = clean_text(value)
+
+        if label and text:
+            doc["metadata"].setdefault(label, text) # setdefault neccessary since later duplicates clobber it
+
+
 
 def parse_hpa(row: Row, html: str) -> dict | None:
     """HPA page parsing helper."""
@@ -97,6 +212,7 @@ def parse_hpa(row: Row, html: str) -> dict | None:
         row["url"],
         row["title"]
     )
+    extract_hpa_gene(doc)
 
     # Identify the HPA section (from url)
     path = urlparse(row["url"]).path.strip("/").split("/")
@@ -126,6 +242,8 @@ def parse_hpa(row: Row, html: str) -> dict | None:
 
     for tag in article.select(", ".join(junk)):
         tag.decompose()
+
+    extract_hpa_metadata(article, doc)
 
     # Get the gene summary or protein function
     for label in ["Gene summary (Entrez)", "Protein function (UniProt)"]:
