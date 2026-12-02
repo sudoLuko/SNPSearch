@@ -1,0 +1,120 @@
+/* custom styles for search bar */
+.search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.search-row input,
+.search-row button {
+  margin: 0;
+}
+
+/* advanced search form */
+.advanced-view {
+  max-width: 28rem;
+  margin: 1.5rem auto;
+}
+
+.advanced-view input,
+.advanced-view select {
+  width: 100%;
+}
+
+/* custom styles for result rows */
+.results-view {
+  max-width: 38rem;
+  margin: 1.5rem auto;
+}
+
+.results-view > form {
+  margin-bottom: 1rem;
+}
+
+/* theme switch */
+.theme-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 1rem 0;
+}
+
+.theme-switch a {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* theme colors */
+.light-theme {
+  color-scheme: light;
+  --bg: #f7f9fc;
+  --text: #1d2a38;
+  --text-light: #536477;
+  --border: #9aaabc;
+  --accent: #24547c;
+  --accent-hover: #1e4669;
+  --accent-text: #ffffff;
+}
+
+.dark-theme {
+  color-scheme: dark;
+  --bg: #212121;
+  --text: #dcdcdc;
+  --text-light: #ababab;
+  --border: #898ea4;
+  --accent: #ffb300;
+  --accent-hover: #ffe099;
+  --accent-text: var(--bg);
+}
+
+/* shared styles for result cards and the knowledge panel */
+.result-card,
+.knowledge-panel {
+  margin: 0 0 0.65rem;
+  padding: 0.75rem 1rem;
+}
+
+.result-card .result-title,
+.knowledge-panel-heading {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.result-card p,
+.knowledge-panel-summary {
+  margin: 0;
+}
+
+/* custom styles for knowledge panel */
+.knowledge-panel {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--standard-border-radius);
+}
+
+.knowledge-panel-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0 0;
+}
+
+.fact-label {
+  font-size: 0.875rem;
+}
+
+.fact-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-panel-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+}

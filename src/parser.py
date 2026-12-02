@@ -240,6 +240,10 @@ def parse_hpa(row: Row, html: str) -> dict | None:
         ".entrez_gene_summary_textdots"
     ]
 
+    # also remove <a> tags from HPA summary pages, HPA uses them for diagrams
+    if doc["section"] == "summary":    
+        junk.append("a.uberon")
+
     for tag in article.select(", ".join(junk)):
         tag.decompose()
 

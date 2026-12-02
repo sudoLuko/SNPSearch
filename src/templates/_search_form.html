@@ -1,0 +1,8 @@
+<form action="/search" method="get">
+    <input type="hidden" name="theme" value="{{ theme }}">
+    <label for="search-query">Gene, rsID, or keyword</label>
+    <div class="search-row">
+        <input id="search-query" name="query" type="search" required>
+        <button type="submit">Search</button>
+    </div>
+</form>

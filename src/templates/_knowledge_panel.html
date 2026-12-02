@@ -1,0 +1,24 @@
+<!-- adapted from https://designsystem.digital.gov/components/summary-box/ -->
+<div class="knowledge-panel">
+    <h2 class="knowledge-panel-heading">{{ panel.title }}</h2>
+    {% if panel.summary %}
+        <p class="knowledge-panel-summary">{{ panel.summary }}</p>
+    {% endif %}
+    {% if panel.facts %}
+        <dl class="knowledge-panel-facts">
+            {% for fact_label, fact_value in panel.facts %}
+                <div>
+                    <dt class="fact-label">{{ fact_label }}</dt>
+                    <dd class="fact-value">{{ fact_value }}</dd>
+                </div>
+            {% endfor %}
+        </dl>
+    {% endif %}
+    {% if panel.sources %}
+        <ul class="knowledge-panel-sources">
+            {% for source_name, source_url in panel.sources %}
+                <li><a href="{{ source_url }}">{{ source_name }}</a></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>

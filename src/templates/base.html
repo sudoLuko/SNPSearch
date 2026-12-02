@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css">       <!-- base stylesheet from simple css -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">  <!-- custom stylesheet -->
+  <title>
+    {% block title %}
+      SNP Search
+    {% endblock %}
+  </title>
+</head>
+<body class="{{ theme }}-theme">
+  <div class="theme-switch">
+    <a href="{{ theme_url }}" title="Switch theme">
+      <!-- render the theme icon -->
+      {% if theme == "light" %}
+        {% include "icons/moon-fill.svg" %}
+      {% else %}
+        {% include "icons/sun-fill.svg" %}
+      {% endif %}
+    </a>
+  </div>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

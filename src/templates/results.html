@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <div class="results-view">
+        <!-- include the search bar above the results -->
+        {% include "_search_form.html" %}     
+
+        <!-- render knowledge panel -->
+        {% if panel %}
+            {% include "_knowledge_panel.html" %}
+        {% endif %}
+
+        <!-- render search results -->
+        {% if results %}
+            {% for result in results %}
+                <article class="result-card">
+                    <h2 class="result-title"><a href="{{ result.url }}">{{ result.title }}</a></h2>
+                    <p>{{ result.summary }}</p>
+                </article>
+            {% endfor %}
+        {% else %}
+            <p>No results found.</p>
+        {% endif %}
+    </div>
+{% endblock %}

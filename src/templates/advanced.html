@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}
+    Advanced search | SNP Search
+{% endblock %}
+
+{% block content %}
+    <div class="advanced-view">
+        <h1>Advanced search</h1>
+
+        <!-- adapted from https://simplecss.org/demo/#forms -->
+        <form action="{{ url_for('advanced') }}" method="get">
+            <p>
+                <label for="advanced-query">Keywords</label>
+                <input id="advanced-query" name="query" type="search">
+            </p>
+
+            <p>
+                <label for="page-type">Page type</label>
+                <select id="page-type" name="page_type">
+                    <option value="">Any type</option>
+                    <option value="gene">Gene</option>
+                    <option value="snp">SNP</option>
+                    <option value="condition">Condition</option>
+                    <option value="topic">Topic</option>
+                </select>
+            </p>
+
+            <p>
+                <label for="identifier">Gene or identifier</label>
+                <input id="identifier" name="identifier" type="text" placeholder="e.g. MTHFR or rs1801133">
+            </p>
+
+            <button type="submit" disabled>Search</button>
+            <p>Search is disabled in this preview.</p>
+        </form>
+
+        <p><a href="{{ url_for('home', theme=theme) }}">Back to basic search</a></p>
+    </div>
+{% endblock %}
