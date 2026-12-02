@@ -382,13 +382,42 @@ def get_pages(conn, limit: int = -1):
     yield from rows
 
 
-# todo:
-#       schemas for structured data for SNPSearch
-#       schemas to make include:
-#           SNP     for the knowledge panel
-#           Gene    for the knowledge panel
+def get_graph(conn):
+    """Retrieve the adjacency graph of pages and links"""
+    pages = conn.execute("""
+        SELECT id, url FROM crawl
+        WHERE fetched_at IS NOT NULL AND html IS NOT NULL
+    """).fetchall()
 
-# Update: the documents schema allows both SNP 
-# and gene structured data to be stored within the 
-# same table. The metadata field stores source and type
-# specific stuff.
+    links = conn.execute(
+        "SELECT source_page_id, destination_page_id FROM links"
+    )
+
+    return pages, links
+
+
+def save_pagerank(conn, scores):
+    """Save PageRank scores to the database"""
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS pagerank (
+            id TEXT PRIMARY KEY,
+            score REAL NOT NULL
+        )
+    """)
+
+    conn.executemany("""
+        INSERT INTO pagerank (id, score)
+        VALUES (?, ?)
+        ON CONFLICT(id) DO UPDATE SET score = excluded.score
+    """, scores)
+
+    conn.commit()
+
+
+def load_pagerank(conn):
+    """Load PageRank scores from the database.
+    Returns:
+        Dict mapping page IDs to their PageRank scores
+    """
+    return dict(conn.execute("SELECT id, score FROM pagerank"))

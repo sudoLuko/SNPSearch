@@ -1,16 +1,25 @@
 # Adapted from Emma Eccle's CS454 HW Whoosh implementation
 
-from csv import writer
+from math import log1p
 
 from whoosh import index
 from whoosh.fields import Schema, ID, TEXT, KEYWORD
 from whoosh.qparser import MultifieldParser, AndGroup, OrGroup
 from whoosh.analysis import IDAnalyzer
+from whoosh.scoring import BM25F
 
-from database import PROCESSED_DB_PATH, connect, get_documents
+from database import PROCESSED_DB_PATH, connect, load_pagerank
 
 INDEX_PATH = PROCESSED_DB_PATH.parent / "index"
-
+FIELD_BOOSTS = {
+    "title": 2.0,
+    "text": 1.0,
+    "summary": 1.0,
+    "gene_symbol": 10.0,
+    "ensembl_id": 10.0,
+    "aliases": 3.0,
+    "rsids": 10.0,
+}
 
 
 schema = Schema(
@@ -49,13 +58,6 @@ def parse_input():
         limit = 10
     return query, mode, limit
 
-# Load the PageRank scores
-def load_pagerank():
-    pass
-    # with open("output/pagerank.json", encoding="utf-8") as f:
-    #     return json.load(f)
-
-
 
 # makes index and adds processed pages
 def build_index(pages):
@@ -89,23 +91,39 @@ def build_index(pages):
 
     return idx
 
+
+class PageRankWeighting(BM25F):
+    use_final = True
+
+    def __init__(self, pagerank):
+        super().__init__()
+        self.pagerank = pagerank
+
+    def final(self, searcher, docnum, score):
+        doc_id = searcher.stored_fields(docnum)["id"]
+        rank = self.pagerank.get(doc_id, 1.0)
+
+        return score + log1p(rank)
+
+
 # do the main thing
 def search(idx, query, mode="OR", page=1):
-    with idx.searcher() as searcher:
+    conn = connect(PROCESSED_DB_PATH)
+    pagerank = load_pagerank(conn)
+    conn.close()
+
+    with idx.searcher(weighting=PageRankWeighting(pagerank)) as searcher:
         group = AndGroup if mode.upper() == "AND" else OrGroup
 
         parser = MultifieldParser(
-            ["title", "text", "summary", "gene_symbol",
-             "ensembl_id", "aliases", "rsids"],
+            list(FIELD_BOOSTS),
             schema=idx.schema,
-            group=group
+            group=group,
+            fieldboosts=FIELD_BOOSTS,
         )
 
         parsed_query = parser.parse(query)
-
-        results = searcher.search_page(
-            parsed_query, page, pagelen=10
-        )
+        results = searcher.search_page(parsed_query, page, pagelen=10)
 
         return {
             "results": [dict(result) for result in results],
