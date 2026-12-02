@@ -7,6 +7,7 @@ from whoosh.fields import Schema, ID, TEXT, KEYWORD
 from whoosh.qparser import MultifieldParser, AndGroup, OrGroup
 from whoosh.analysis import IDAnalyzer
 from whoosh.scoring import BM25F
+from whoosh.query import And, Term, Every
 
 from database import PROCESSED_DB_PATH, connect, load_pagerank
 
@@ -106,8 +107,38 @@ class PageRankWeighting(BM25F):
         return score + log1p(rank)
 
 
-# do the main thing
-def search(idx, query, mode="OR", page=1):
+def apply_filters(query, filters):
+    """Apply field filters to a query.
+
+    Args:
+        query: Whoosh query object or None
+        filters: dict of field-value pairs to filter with
+
+    Returns:
+        Combined query with filters (AND)
+    """
+    conditions = [query] if query is not None else []
+
+    for field, value in filters.items():
+        if value and value.strip():
+            conditions.append(Term(field, value.strip().lower()))
+
+    return And(conditions) if conditions else Every()
+
+def search(idx, query, mode="OR", page=1, filters=None):
+    """Search the index using BM25F and PageRank
+
+    Args:
+        idx: Whoosh search index
+        query: Keyword query. Can be empty for filter-only searches
+        mode: Combine keywords using "AND" or "OR" (default)
+        page: Results page, starting at 1 (10 results per page)
+        filters: Optional dictionary of exact field matches. Supported
+            fields are source, page_types, section, gene_symbol,
+            ensembl_id, and rsids. Filters are combined using AND. May add
+            additional fields in the future for advanced search.
+
+    """
     conn = connect(PROCESSED_DB_PATH)
     pagerank = load_pagerank(conn)
     conn.close()
@@ -122,7 +153,9 @@ def search(idx, query, mode="OR", page=1):
             fieldboosts=FIELD_BOOSTS,
         )
 
-        parsed_query = parser.parse(query)
+        parsed_query = parser.parse(query) if query.strip() else None
+        parsed_query = apply_filters(parsed_query, filters or {})
+
         results = searcher.search_page(parsed_query, page, pagelen=10)
 
         return {
