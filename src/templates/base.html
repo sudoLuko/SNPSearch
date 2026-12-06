@@ -26,5 +26,10 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+  <div id="loading" hidden>
+    <canvas id="dna" width="320" height="120"></canvas>
+</div>
+
+<script src="{{ url_for('static', filename='load_animation.js') }}"></script>
 </body>
 </html>
