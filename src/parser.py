@@ -26,7 +26,11 @@ def create_document(source, page_id, url, title) -> dict:
 
 def clean_text(element: Tag) -> str:
     """Extract and normalize text from an HTML element."""
-    return " ".join(element.stripped_strings)
+    text = " ".join(element.stripped_strings)
+    text = re.sub(r"\(\s*\)", "", text)     # leftover empty parentheses
+    text = re.sub(r"\s+([.,;:!?)])", r"\1", text)   # weird spaces before punctuation
+    text = re.sub(r"\(\s+", "(", text)
+    return " ".join(text.split())
 
 
 def extract_wiki_gene(article: Tag, doc: dict):
@@ -154,7 +158,12 @@ def parse_wikipedia(row: Row, html: str) -> dict | None:
         ".toc",
         ".mw-empty-elt",
         ".mw-ref",
-        ".mw-references-wrap"
+        ".mw-references-wrap",
+        ".IPA",     # Wikipedia loves IPA pronunciation
+        ".IPA-label",
+        ".IPA-key",
+        ".ext-phonos",
+        '[data-mw*="IPA"]'    
     ]
 
     for tag in article.select(", ".join(junk)):
