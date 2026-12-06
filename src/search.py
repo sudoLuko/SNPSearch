@@ -7,9 +7,12 @@ from whoosh.fields import Schema, ID, TEXT, KEYWORD
 from whoosh.qparser import MultifieldParser, AndGroup, OrGroup
 from whoosh.analysis import IDAnalyzer
 from whoosh.scoring import BM25F
-from whoosh.query import And, Term, Every
+from whoosh.query import And, Or, Term, Every
 
-from database import PROCESSED_DB_PATH, connect, load_pagerank
+from database import PROCESSED_DB_PATH, connect, load_pagerank, get_documents
+
+import json
+
 
 INDEX_PATH = PROCESSED_DB_PATH.parent / "index"
 FIELD_BOOSTS = {
@@ -164,3 +167,89 @@ def search(idx, query, mode="OR", page=1, filters=None):
             "page": results.pagenum,
             "pages": results.pagecount
         }
+
+
+def lookup_panel(idx, query):
+    query = query.strip().lower()
+
+    if not query:
+        return None
+
+    identifier_query = Or([
+        Term("gene_symbol", query),
+        Term("ensembl_id", query),
+        Term("rsids", query)
+    ])
+
+    with idx.searcher() as searcher:
+        matches = searcher.search(identifier_query, limit=None)
+        docs = [dict(match) for match in matches]
+
+    if not docs:
+        return None
+
+    # Pick summary page if available, otherwise first match
+    doc = docs[0]
+
+    for source, section in [("wikipedia", ""), ("hpa", "summary")]:
+        for candidate in docs:
+            if candidate["source"] == source and candidate["section"] == section:
+                doc = candidate
+                break
+        else:
+            continue
+        break
+
+    # Retrieve metadata and related gene documents
+    conn = connect(PROCESSED_DB_PATH)
+
+    metadata = json.loads(conn.execute(
+        "SELECT metadata FROM documents WHERE id = ?",
+        (doc["id"],)
+    ).fetchone()["metadata"])
+
+    related = []
+
+    if doc["ensembl_id"]:
+        related = list(get_documents(conn, ensembl_id=doc["ensembl_id"]))
+
+    conn.close()
+
+    facts = [
+        ("Gene symbol", doc["gene_symbol"]),
+        ("Ensembl ID", doc["ensembl_id"])
+    ]
+
+    # SNP panel
+    if query in doc["rsids"].split():
+        title = query
+        facts.extend(metadata.get("variants", {}).get(query, {}).items())
+
+    # Gene panel
+    else:
+        title = doc["gene_symbol"] or doc["ensembl_id"]
+
+        for page in related:
+            if page["source"] == "hpa" and page["section"] == "summary":
+                for label in ["Tissue specificity", "Main location"]:
+                    facts.append((label, page["metadata"].get(label)))
+                break
+
+    # Collect sources
+    source_names = {
+        "wikipedia": "Wikipedia",
+        "hpa": "Human Protein Atlas"
+    }
+
+    sources = [(source_names[doc["source"]], doc["url"])]
+
+    for page in related:
+        if page["source"] == "wikipedia" or page["section"] == "summary":
+            sources.append((source_names[page["source"]], page["url"]))
+
+    return {
+        "title": title,
+        "summary": doc["summary"],
+        "facts": [(label, value) for label, value in facts if value],
+        "sources": list(dict.fromkeys(sources))
+    }
