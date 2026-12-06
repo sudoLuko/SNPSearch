@@ -223,7 +223,16 @@ def lookup_panel(idx, query):
     # SNP panel
     if query in doc["rsids"].split():
         title = query
-        facts.extend(metadata.get("variants", {}).get(query, {}).items())
+        variant = metadata.get("variants", {}).get(query, {})
+
+        for label, value in variant.items():
+            if label in ["Gene", "Ensembl"]:
+                continue
+
+            if str(value).lower() in [query, query.removeprefix("rs")]:
+                continue
+
+            facts.append((label, value))
 
     # Gene panel
     else:
