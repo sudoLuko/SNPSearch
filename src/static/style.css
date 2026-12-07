@@ -1,3 +1,5 @@
+/* The comments for this file are reflected within src/templates/comments.md */
+
 /* custom styles for search bar */
 .search-row {
   display: grid;
@@ -117,4 +119,33 @@
   margin: 0.5rem 0 0;
   padding: 0;
   font-size: 0.875rem;
+}
+
+/* custom styles for pagination */
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.pagination p {
+  margin: 0;
+}
+
+.pagination-links {
+  display: flex;
+  gap: 1rem;
+}
+
+/* custom styles for unavailable */
+.unavailable-view {
+  max-width: 38rem;
+  margin: 1.5rem auto;
+}
+
+.unavailable-view h1 {
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
 }

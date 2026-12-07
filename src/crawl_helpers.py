@@ -3,6 +3,11 @@ from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 import re
 
+"""
+    Helpers that are shared between the two crawlers, some adapted from Assignment 1.
+"""
+
+# fetch and parse the robots.txt, return the parser and the crawl delay
 def load_robots(url, user_agent):
     parser = RobotFileParser()
     split_url = urlsplit(url)
@@ -33,7 +38,7 @@ def load_robots(url, user_agent):
 def get_base_url(url):
     return f"{urlsplit(url).scheme}://{urlsplit(url).hostname}"
 
-
+# decide whether a page is on topic or not based on topic_words and skip_words
 def is_on_topic(categories, topic_words, skip_words):
     # first check if any of the passed catgories match items in the skip list
     for category in categories:

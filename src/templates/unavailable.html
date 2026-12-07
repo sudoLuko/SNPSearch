@@ -1,0 +1,19 @@
+<!-- The comments for this file are reflected within comments.md -->
+{% extends "base.html" %}
+
+{% block title %}
+    Source unavailable | SNP Search
+{% endblock %}
+
+
+{% block content %}
+<div class="unavailable-view">
+    {% if title %}
+        <h1>Source unavailable for: {{ title }}</h1>
+    {% else %}
+        <h1>Source unavailable</h1>
+    {% endif %}
+    <p>Reason: {{ reason }}</p>
+    <p><a href="{{ url_for('home', theme=theme) }}">Back to home</a></p>
+</div>
+{% endblock %}

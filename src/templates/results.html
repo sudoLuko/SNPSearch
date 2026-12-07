@@ -1,25 +1,38 @@
+<!-- The comments for this file are reflected within comments.md -->
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="results-view">
-        <!-- include the search bar above the results -->
-        {% include "_search_form.html" %}     
+<div class="results-view">
+    <!-- include the search bar above the results -->
+    {% include "_search_form.html" %}     
 
-        <!-- render knowledge panel -->
-        {% if panel %}
-            {% include "_knowledge_panel.html" %}
-        {% endif %}
+    <!-- render knowledge panel -->
+    {% if panel %}
+        {% include "_knowledge_panel.html" %}
+    {% endif %}
 
-        <!-- render search results -->
-        {% if results %}
-            {% for result in results %}
-                <article class="result-card">
-                    <h2 class="result-title"><a href="{{ result.url }}">{{ result.title }}</a></h2>
-                    <p>{{ result.summary }}</p>
-                </article>
-            {% endfor %}
-        {% else %}
-            <p>No results found.</p>
-        {% endif %}
-    </div>
+    <!-- render search results -->
+    {% if results %}
+        {% for result in results %}
+            <article class="result-card">
+                <h2 class="result-title"><a href="{{ url_for('go', id=result.id, theme=theme) }}">{{ result.title }}</a></h2>
+                <p>{{ result.summary }}</p>
+            </article>
+        {% endfor %}
+        <nav class="pagination">
+            <p class="pagination-totals">{{ page }} of {{ pages }}, {{ total }} results</p>
+            <p class="pagination-links">
+                {% if page > 1 %}
+                    <a href="{{ url_for('searchfor', theme=theme, page=page-1, **search_params) }}">&lt;</a>
+                    <a href="{{ url_for('searchfor', theme=theme, page=1, **search_params) }}">First Page</a>
+                {% endif %}
+                {% if page < pages %}
+                    <a href="{{ url_for('searchfor', theme=theme, page=page+1, **search_params) }}">&gt;</a>
+                {% endif %}
+            </p>
+        </nav>
+    {% else %}
+        <p>No results found.</p>
+    {% endif %}
+</div>
 {% endblock %}

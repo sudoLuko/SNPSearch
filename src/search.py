@@ -1,6 +1,6 @@
 # Adapted from Emma Eccle's CS454 HW Whoosh implementation
 
-from math import log1p
+from math import log1p, ceil
 
 from whoosh import index
 from whoosh.fields import Schema, ID, TEXT, KEYWORD
@@ -161,11 +161,16 @@ def search(idx, query, mode="OR", page=1, filters=None):
 
         results = searcher.search_page(parsed_query, page, pagelen=10)
 
+        # results.pagecount understates the amount of pages because it only counts the matches it looked at
+        # instead, find the resultant docs returned for a query and divide by the number of results on a page
+        matched_docs = len(list(searcher.docs_for_query(parsed_query)))
+        pagecount = ceil(matched_docs / 10)
+
         return {
             "results": [dict(result) for result in results],
-            "total": len(results.results),
+            "total": matched_docs,
             "page": results.pagenum,
-            "pages": results.pagecount
+            "pages": pagecount
         }
 
 
@@ -232,6 +237,9 @@ def lookup_panel(idx, query):
             if str(value).lower() in [query, query.removeprefix("rs")]:
                 continue
 
+            if value == "Meta-analysis Overview":
+                continue
+            
             facts.append((label, value))
 
     # Gene panel

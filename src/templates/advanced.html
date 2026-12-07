@@ -1,3 +1,4 @@
+<!-- The comments for this file are reflected within comments.md -->
 {% extends "base.html" %}
 
 {% block title %}
@@ -5,36 +6,57 @@
 {% endblock %}
 
 {% block content %}
-    <div class="advanced-view">
-        <h1>Advanced search</h1>
+<div class="advanced-view">
+    <h1>Advanced search</h1>
 
-        <!-- adapted from https://simplecss.org/demo/#forms -->
-        <form action="{{ url_for('advanced') }}" method="get">
-            <p>
-                <label for="advanced-query">Keywords</label>
-                <input id="advanced-query" name="query" type="search">
-            </p>
+    <!-- adapted from https://simplecss.org/demo/#forms -->
+    <form action="{{ url_for('searchfor') }}" method="get">
+        <input type="hidden" name="theme" value="{{ theme }}">
+        <p>
+            <label for="advanced-query">Keywords</label>
+            <input id="advanced-query" name="query" type="search">
+        </p>
 
-            <p>
-                <label for="page-type">Page type</label>
-                <select id="page-type" name="page_type">
-                    <option value="">Any type</option>
-                    <option value="gene">Gene</option>
-                    <option value="snp">SNP</option>
-                    <option value="condition">Condition</option>
-                    <option value="topic">Topic</option>
-                </select>
-            </p>
+        <p>
+            <label for="page-types">Page type</label>
+            <select id="page-types" name="page_types">
+                <option value="">Any type</option>
+                <option value="gene">Gene</option>
+                <option value="variant">SNP</option>
+                <option value="condition">Condition</option>
+                <option value="other">Topic</option>
+            </select>
+        </p>
 
-            <p>
-                <label for="identifier">Gene or identifier</label>
-                <input id="identifier" name="identifier" type="text" placeholder="e.g. MTHFR or rs1801133">
-            </p>
+        <p>
+            <label for="source">Source</label>
+            <select id="source" name="source">
+                <option value="">Any source</option>
+                <option value="wikipedia">Wikipedia</option>
+                <option value="hpa">HPA</option>
+            </select>
+        </p>
 
-            <button type="submit" disabled>Search</button>
-            <p>Search is disabled in this preview.</p>
-        </form>
+        <p>
+            <label for="section">HPA Section</label>
+            <select id="section" name="section">
+                <option value="">Any section</option>
+                <option value="summary">Summary</option>
+                <option value="tissue">Tissue</option>
+                <option value="subcellular">Subcellular</option>
+                <option value="single cell">Single cell</option>
+                <option value="cancer">Cancer</option>
+            </select>
+        </p>
 
-        <p><a href="{{ url_for('home', theme=theme) }}">Back to basic search</a></p>
-    </div>
+        <p>
+            <label for="identifier">Gene or identifier</label>
+            <input id="identifier" name="identifier" type="text" placeholder="e.g. MTHFR or rs1801133">
+        </p>
+
+        <button type="submit">Search</button>
+    </form>
+
+    <p><a href="{{ url_for('home', theme=theme) }}">Back to basic search</a></p>
+</div>
 {% endblock %}
