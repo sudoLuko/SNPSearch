@@ -43,7 +43,7 @@ def extract_wiki_gene(article: Tag, doc: dict):
     doc["page_types"].append("gene")
 
     
-    heading = infobox.find("th")    # The first heading contians the main gene symbol
+    heading = infobox.find("th")    # The first heading contains the main gene symbol
     if heading:
         doc["gene_symbol"] = clean_text(heading)
 
@@ -74,7 +74,10 @@ def extract_wiki_gene(article: Tag, doc: dict):
 
 
 def extract_wiki_snp(article: Tag, doc: dict):
-    """Extract SNP identifiers from the wiki infoboxes"""
+    """Extract SNP identifiers from the wiki infoboxes.
+        Recognizes headings such as "SNP: rs123" and stores their fields under
+        doc["metadata"]["variants"], keyed by lowercase rsID.   
+    """
 
     for infobox in article.select(".infobox"):
         heading = infobox.find("th")
@@ -119,7 +122,7 @@ def extract_wiki_condition(article: Tag, doc: dict):
 
 
 def parse_wikipedia(row: Row, html: str) -> dict | None:
-    """Wikipedia page parsing helper."""
+    """Wikipedia page parsing helper"""
     soup = BS(html, "html.parser")
 
     # get the main content container for the Wikipedia article
@@ -228,15 +231,6 @@ def parse_hpa(row: Row, html: str) -> dict | None:
     doc["section"] = path[1].replace("+", " ") if len(path) > 1 else "summary"
     
     
-    # TODO: Fix the handling of diagrams on summary pages, currently removes too much text
-    # if doc["section"] == "summary":
-    #     diagram = article.select_one("a.uberon")
-    #     if diagram:
-    #         diagram_row = diagram.find_parent("tr")
-    #         if diagram_row:
-    #             diagram_row.decompose()
-
-    # same as wikipedia, any navigation or help tags or interface stuff
     junk = [
         "script",
         "style",
