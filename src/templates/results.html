@@ -3,6 +3,8 @@
 
 {% block content %}
 <div class="results-view">
+    <p><a href="{{ url_for('home', theme=theme) }}">New search</a></p>
+
     <!-- include the search bar above the results -->
     {% include "_search_form.html" %}     
 
