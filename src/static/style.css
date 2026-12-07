@@ -121,6 +121,7 @@
   font-size: 0.875rem;
 }
 
+
 /* custom styles for pagination */
 .pagination {
   display: flex;
@@ -148,4 +149,13 @@
 .unavailable-view h1 {
   font-size: 1.75rem;
   overflow-wrap: anywhere;
+}
+/* custom style for loading animation */
+#loading:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
 }
