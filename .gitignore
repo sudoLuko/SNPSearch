@@ -1,0 +1,23 @@
+# Local databases, crawl state and Whoosh index
+/data/
+*.db
+*.db-*
+*.sqlite*
+
+# Python and Flask
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+/instance/
+.env
+.env.*
+*.log
+
+# Local files and archives
+.DS_Store
+._*
+.vscode/
+.idea/
+*.zip
+*.tar.*

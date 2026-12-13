@@ -6,10 +6,9 @@ This file is the reference for all HTML/CSS files included in this project.
 
 ## Overview
 
-This project uses a few outside libraries to implement its user interface.
+This project uses a couple imported libraries to implement its user interface.
 
 **Flask** is used to serve our website's pages. It runs the web server, matches addresses to functions, and handles requests and responses. `app.py` defines the routes for our website with Flask, one function for each address. It also holds the Flask application.
-
 
 **Jinja** is our templating engine. It lets us define HTML files with statements that can be filled in later with Python. Jinja is used in each of our seven HTML files. `app.py` passes values into the templates at render time. Jinja also allows us to use conditionals in our HTML files, which is helpful when we have some parts of pages that should appear only under specific conditions.
 
